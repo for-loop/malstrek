@@ -314,10 +314,56 @@ def test_render_catalog_creates_linked_markdown_rows():
     )
 
     assert catalog.splitlines() == [
-        "| ID | Title | Status | Summary |",
-        "|---|---|---|---|",
-        f"| [0001]({ADR_FILENAME}) | Example decision | Accepted | Summary. |",
+        "| ID | Title | Status | Summary | Amendments |",
+        "|---|---|---|---|---|",
+        f"| [0001]({ADR_FILENAME}) | Example decision | Accepted | Summary. |  |",
     ]
+
+
+def test_render_catalog_links_amendments_in_both_directions():
+    catalog = render_catalog(
+        [
+            AdrRecord("0001", "0001-first.md", "First", "Accepted", "One.", amended_by=("0002",)),
+            AdrRecord(
+                "0002",
+                "0002-second.md",
+                "Second",
+                "Accepted",
+                "Two.",
+                amends=("0001",),
+                amended_by=("0003",),
+            ),
+            AdrRecord("0003", "0003-third.md", "Third", "Accepted", "Three.", amends=("0002",)),
+        ]
+    )
+
+    assert catalog.splitlines()[2:] == [
+        "| [0001](0001-first.md) | First | Accepted | One. | Amended by [0002](0002-second.md) |",
+        "| [0002](0002-second.md) | Second | Accepted | Two. "
+        "| Amends [0001](0001-first.md); Amended by [0003](0003-third.md) |",
+        "| [0003](0003-third.md) | Third | Accepted | Three. | Amends [0002](0002-second.md) |",
+    ]
+
+
+def test_render_catalog_lists_multiple_amendment_links_in_declared_order():
+    catalog = render_catalog(
+        [
+            AdrRecord("0001", "0001-first.md", "First", "Accepted", "One.", amended_by=("0003",)),
+            AdrRecord("0002", "0002-second.md", "Second", "Accepted", "Two.", amended_by=("0003",)),
+            AdrRecord(
+                "0003",
+                "0003-third.md",
+                "Third",
+                "Accepted",
+                "Three.",
+                amends=("0002", "0001"),
+            ),
+        ]
+    )
+
+    assert catalog.splitlines()[4].endswith(
+        "| Amends [0002](0002-second.md), [0001](0001-first.md) |"
+    )
 
 
 def test_render_catalog_escapes_pipes_in_title_and_summary():
@@ -335,7 +381,7 @@ def test_render_catalog_escapes_pipes_in_title_and_summary():
 
     assert (
         catalog.splitlines()[2] == f"| [0001]({ADR_FILENAME}) | Race \\| timing | Accepted "
-        "| Capture start \\| finish events. |"
+        "| Capture start \\| finish events. |  |"
     )
 
 

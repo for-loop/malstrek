@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+from __future__ import annotations
+
 import argparse
 import re
 import sys
@@ -16,7 +18,7 @@ STATUS_END_MARKER = "<!-- ADR-STATUSES:END -->"
 STATUS_DEFINITIONS = (
     ("Proposed", "Under consideration"),
     ("Accepted", "The decision is currently in force"),
-    ("Superseded", "Replaced or amended by a later ADR, which should be referenced"),
+    ("Superseded", "Replaced by a later ADR, which should be referenced"),
     ("Deprecated", "No longer applicable"),
 )
 VALID_STATUSES = {status for status, _ in STATUS_DEFINITIONS}
@@ -220,16 +222,34 @@ def escape_table_cell(value):
     return value.replace("\\", "\\\\").replace("|", "\\|")
 
 
+def render_amendment_links(
+    label: str, identifiers: tuple[str, ...], filenames: dict[str, str]
+) -> str:
+    links = ", ".join(f"[{identifier}]({filenames[identifier]})" for identifier in identifiers)
+    return f"{label} {links}"
+
+
+def render_amendments(record: AdrRecord, filenames: dict[str, str]) -> str:
+    parts = []
+    if record.amends:
+        parts.append(render_amendment_links(AMENDS_FIELD, record.amends, filenames))
+    if record.amended_by:
+        parts.append(render_amendment_links(AMENDED_BY_FIELD, record.amended_by, filenames))
+    return "; ".join(parts)
+
+
 def render_catalog(records):
+    filenames = {record.identifier: record.filename for record in records}
     rows = [
-        "| ID | Title | Status | Summary |",
-        "|---|---|---|---|",
+        "| ID | Title | Status | Summary | Amendments |",
+        "|---|---|---|---|---|",
     ]
     for record in records:
         rows.append(
             f"| [{record.identifier}]({record.filename}) "
             f"| {escape_table_cell(record.title)} | {record.status} "
-            f"| {escape_table_cell(record.summary)} |"
+            f"| {escape_table_cell(record.summary)} "
+            f"| {render_amendments(record, filenames)} |"
         )
     return "\n".join(rows)
 
