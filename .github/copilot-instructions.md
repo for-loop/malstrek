@@ -74,10 +74,11 @@ All SOLID principles are fundamental to this codebase. Prioritize them to enable
 - Ensure implementations are substitutable for their interface contracts
 
 ## Architecture
-Maintain clear separation of concerns with distinct layers:
+Follow Clean Architecture (ADR 0012):
 
-- Organize code into logical layers (UI, controllers, services, models, utilities)
-- Outer layers depend on inner layers, never the reverse
-- Keep layers thin—avoid duplicating business logic across layers
-- Use dependency injection to manage cross-layer dependencies
-- Encapsulate external integrations (Kafka, databases) behind service abstractions
+- Dependencies point inward only: domain ← application (use cases and ports) ← adapters (Kafka/Avro, JDBC, console, HTTP) ← entry point
+- Domain and application code import no Kafka, Avro, JDBC or HTTP types
+- Ports (interfaces) are owned by the inner layer that uses them; adapters implement them
+- Wire dependencies in each application's entry point with manual constructor injection; no DI framework
+- Existing code that does not conform yet is migrated incrementally under tests, not rewritten
+- Applies to application code; `scripts/` tooling follows the design principles above but is not layered

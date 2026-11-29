@@ -58,8 +58,9 @@ Avro field names are snake_case and equal the DB column names. Topics map as `st
 - Views are prefixed `v_` and Metabase depends on their names and columns. Indexes are named `idx_<table>_<column>`. Use `IF NOT EXISTS` / `if_not_exists => TRUE`.
 
 ## Architecture
-- The existing console app is layered (ui → controller → services → model), and `RaceEvent`/`EventAssemblyService` depend on Avro. Don't refactor it unless asked, and don't copy that coupling into new code.
-- New code, especially the race editor (ADR 0010/0011), uses Clean Architecture: domain and use cases import no Kafka, Avro, JDBC or HTTP; adapters implement ports defined inward; state changes are commands (`UpdateFinisherBibCommand`, `SoftDeleteFinisherCommand`, ...) that each emit an audit entry.
+- All application code follows Clean Architecture (ADR 0012, extending ADR 0010). The existing console app does not conform yet (ui → controller → services → model, with `RaceEvent`/`EventAssemblyService` depending on Avro). Migrate it only when a plan explicitly asks for it, and never mix a migration step with a behavior change. Other changes to it, such as event-contract changes, follow its current structure. Don't copy that coupling into new code.
+- `scripts/` tooling is not layered; it follows SOLID and Clean Code only.
+- Rules (ADR 0010/0011): domain and use cases import no Kafka, Avro, JDBC or HTTP; adapters implement ports defined inward; state changes are commands (`UpdateFinisherBibCommand`, `SoftDeleteFinisherCommand`, ...) that each emit an audit entry.
 - Domain invariants (ADR 0011): bib number is nullable; the parser trims input and returns null on invalid input; zero and negative bibs are currently accepted. Bib/timestamp are editable only while `deleted = false`.
 - Prefer polymorphism (`Parser`, `KafkaResource`) over branching on event or resource types. Comment only for non-obvious *why*.
 
