@@ -23,8 +23,9 @@ change an allowed status, update `STATUS_DEFINITIONS` in
 | [0007](0007-java-17-and-gradle-build-system.md) | Java 17 and Gradle Build System | Accepted | Build the application with Java 17 and Gradle. |  |
 | [0008](0008-use-timescaledb-as-primary-application-database.md) | Use TimescaleDB as Primary Application Database | Accepted | Adopt TimescaleDB as the primary application database for race data and corrections. | Amends [0003](0003-use-jdbc-sink-connector-for-event-persistence.md), [0005](0005-containerization-with-docker-multi-stage-builds.md), [0006](0006-event-driven-architecture-pattern.md) |
 | [0009](0009-keep-race-admin-in-the-same-repo-but-separate-by-app-and-service-boundary.md) | Keep race administration in the same repo, but separate by app and service boundary | Accepted | Keep race administration in this repository while separating the console, admin API, and UI into distinct apps. |  |
-| [0010](0010-race-editor-command-driven-architecture.md) | Use a command-driven race-editor backend with Clean Architecture | Accepted | Build the race-editor backend around command-driven use cases and Clean Architecture boundaries. |  |
+| [0010](0010-race-editor-command-driven-architecture.md) | Use a command-driven race-editor backend with Clean Architecture | Accepted | Build the race-editor backend around command-driven use cases and Clean Architecture boundaries. | Amended by [0012](0012-adopt-clean-architecture-for-all-applications.md) |
 | [0011](0011-race-editor-domain-model-and-mvp-use-cases.md) | Define the race-editor domain model and MVP use cases | Accepted | Model finisher corrections as explicit domain operations with nullable bibs, soft deletion, and audit entries. |  |
+| [0012](0012-adopt-clean-architecture-for-all-applications.md) | Adopt Clean Architecture for all applications | Accepted | Apply Clean Architecture dependency rules to all application code and migrate existing code incrementally. | Amends [0010](0010-race-editor-command-driven-architecture.md) |
 <!-- ADR-CATALOG:END -->
 
 ## Decision Status
