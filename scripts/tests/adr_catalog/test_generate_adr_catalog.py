@@ -29,6 +29,11 @@ ADR_README = """# ADRs
 """
 
 
+def write_adr(directory, identifier, extra_lines=""):
+    path = directory / f"{identifier}-example.md"
+    path.write_text(ADR_CONTENT.replace("0001", identifier) + extra_lines, encoding="utf-8")
+
+
 def test_parse_adr_extracts_metadata():
     record = parse_adr(ADR_FILENAME, ADR_CONTENT)
 
@@ -190,6 +195,17 @@ def test_parse_adr_rejects_duplicate_reference_entry(field):
     assert "more than once" in str(error.value)
 
 
+@pytest.mark.parametrize("field", ["Amends", "Amended by"])
+def test_parse_adr_rejects_reference_to_itself(field):
+    content = ADR_CONTENT + f"**{field}:** ADR 0002, ADR 0001\n"
+
+    with pytest.raises(ValueError) as error:
+        parse_adr(ADR_FILENAME, content)
+
+    assert ADR_FILENAME in str(error.value)
+    assert f"lists itself in {field}" in str(error.value)
+
+
 def test_load_adr_records_sorts_records_by_filename(tmp_path):
     (tmp_path / "0002-second.md").write_text(
         ADR_CONTENT.replace("0001", "0002").replace("Example decision", "Second"),
@@ -208,6 +224,66 @@ def test_load_adr_records_rejects_duplicate_identifiers(tmp_path):
 
     with pytest.raises(ValueError):
         load_adr_records(tmp_path)
+
+
+def test_load_adr_records_accepts_matching_amendment_declarations(tmp_path):
+    write_adr(tmp_path, "0001", "**Amended by:** ADR 0002\n")
+    write_adr(tmp_path, "0002", "**Amends:** ADR 0001\n")
+
+    records = load_adr_records(tmp_path)
+
+    assert [(record.identifier, record.amends, record.amended_by) for record in records] == [
+        ("0001", (), ("0002",)),
+        ("0002", ("0001",), ()),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("adrs", "expected_fragments"),
+    [
+        pytest.param(
+            {"0001": "**Amends:** ADR 0002\n", "0002": ""},
+            ["0001-example.md", "ADR 0002", "Amends", "earlier"],
+            id="amends_later_adr",
+        ),
+        pytest.param(
+            {"0001": "", "0002": "**Amended by:** ADR 0001\n"},
+            ["0002-example.md", "ADR 0001", "Amended by", "later"],
+            id="amended_by_earlier_adr",
+        ),
+        pytest.param(
+            {"0002": "**Amends:** ADR 0001\n"},
+            ["0002-example.md", "unknown ADR 0001", "Amends"],
+            id="amends_unknown_adr",
+        ),
+        pytest.param(
+            {"0001": "**Amended by:** ADR 0002\n"},
+            ["0001-example.md", "unknown ADR 0002", "Amended by"],
+            id="amended_by_unknown_adr",
+        ),
+        pytest.param(
+            {"0001": "", "0002": "**Amends:** ADR 0001\n"},
+            ["0002-example.md", "0001-example.md", "ADR 0002", "Amended by"],
+            id="amends_without_matching_amended_by",
+        ),
+        pytest.param(
+            {"0001": "**Amended by:** ADR 0002\n", "0002": ""},
+            ["0001-example.md", "0002-example.md", "ADR 0001", "Amends"],
+            id="amended_by_without_matching_amends",
+        ),
+    ],
+)
+def test_load_adr_records_rejects_invalid_amendment_declarations(
+    tmp_path, adrs, expected_fragments
+):
+    for identifier, extra_lines in adrs.items():
+        write_adr(tmp_path, identifier, extra_lines)
+
+    with pytest.raises(ValueError) as error:
+        load_adr_records(tmp_path)
+
+    for fragment in expected_fragments:
+        assert fragment in str(error.value)
 
 
 @pytest.mark.parametrize(

@@ -136,6 +136,12 @@ def validate_adr_metadata(filename, metadata):
         )
     if metadata.identifier != filename_match.group(1):
         raise ValueError(f"{filename} title number does not match filename")
+    for field_name, references in (
+        (AMENDS_FIELD, metadata.amends),
+        (AMENDED_BY_FIELD, metadata.amended_by),
+    ):
+        if metadata.identifier in references:
+            raise ValueError(f"{filename} lists itself in {field_name}")
 
 
 def parse_adr(filename, content):
@@ -153,6 +159,49 @@ def parse_adr(filename, content):
     )
 
 
+def find_referenced_adr(
+    record: AdrRecord,
+    field_name: str,
+    identifier: str,
+    records_by_identifier: dict[str, AdrRecord],
+) -> AdrRecord:
+    referenced = records_by_identifier.get(identifier)
+    if referenced is None:
+        raise ValueError(f"{record.filename} lists unknown ADR {identifier} in {field_name}")
+    return referenced
+
+
+def validate_amendments(records: list[AdrRecord]) -> None:
+    records_by_identifier = {record.identifier: record for record in records}
+    for record in records:
+        for target in record.amends:
+            if int(target) >= int(record.identifier):
+                raise ValueError(
+                    f"{record.filename} lists ADR {target} in {AMENDS_FIELD}; "
+                    "an ADR can only amend an earlier ADR"
+                )
+            amended = find_referenced_adr(record, AMENDS_FIELD, target, records_by_identifier)
+            if record.identifier not in amended.amended_by:
+                raise ValueError(
+                    f"{record.filename} lists ADR {target} in {AMENDS_FIELD}, but "
+                    f"{amended.filename} does not list ADR {record.identifier} "
+                    f"in {AMENDED_BY_FIELD}"
+                )
+        for source in record.amended_by:
+            if int(source) <= int(record.identifier):
+                raise ValueError(
+                    f"{record.filename} lists ADR {source} in {AMENDED_BY_FIELD}; "
+                    "an ADR can only be amended by a later ADR"
+                )
+            amender = find_referenced_adr(record, AMENDED_BY_FIELD, source, records_by_identifier)
+            if record.identifier not in amender.amends:
+                raise ValueError(
+                    f"{record.filename} lists ADR {source} in {AMENDED_BY_FIELD}, but "
+                    f"{amender.filename} does not list ADR {record.identifier} "
+                    f"in {AMENDS_FIELD}"
+                )
+
+
 def load_adr_records(adr_directory):
     paths = sorted(
         path
@@ -163,6 +212,7 @@ def load_adr_records(adr_directory):
     identifiers = [record.identifier for record in records]
     if len(identifiers) != len(set(identifiers)):
         raise ValueError("ADR identifiers must be unique")
+    validate_amendments(records)
     return records
 
 
