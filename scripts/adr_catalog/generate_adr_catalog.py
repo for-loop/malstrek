@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+from __future__ import annotations
+
 import argparse
 import re
 import sys
@@ -16,19 +18,27 @@ STATUS_END_MARKER = "<!-- ADR-STATUSES:END -->"
 STATUS_DEFINITIONS = (
     ("Proposed", "Under consideration"),
     ("Accepted", "The decision is currently in force"),
-    ("Superseded", "Replaced or amended by a later ADR, which should be referenced"),
+    ("Superseded", "Replaced by a later ADR, which should be referenced"),
     ("Deprecated", "No longer applicable"),
 )
 VALID_STATUSES = {status for status, _ in STATUS_DEFINITIONS}
 TITLE_PATTERN = re.compile(r"^# ADR (\d{4}):[ \t]*(.*?)[ \t]*$", re.MULTILINE)
-STATUS_PATTERN = re.compile(
-    r"^(?:[-*][ \t]*)?(?:\*\*)?Status:(?:\*\*)?[ \t]*(.*?)[ \t]*$",
-    re.MULTILINE,
-)
-SUMMARY_PATTERN = re.compile(
-    r"^(?:[-*][ \t]*)?(?:\*\*)?Summary:(?:\*\*)?[ \t]*(.*?)[ \t]*$",
-    re.MULTILINE,
-)
+
+
+def metadata_field_pattern(field_name: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"^(?:[-*][ \t]*)?(?:\*\*)?{re.escape(field_name)}:(?:\*\*)?[ \t]*(.*?)[ \t]*$",
+        re.MULTILINE,
+    )
+
+
+STATUS_PATTERN = metadata_field_pattern("Status")
+SUMMARY_PATTERN = metadata_field_pattern("Summary")
+AMENDS_FIELD = "Amends"
+AMENDED_BY_FIELD = "Amended by"
+AMENDS_PATTERN = metadata_field_pattern(AMENDS_FIELD)
+AMENDED_BY_PATTERN = metadata_field_pattern(AMENDED_BY_FIELD)
+ADR_REFERENCE_PATTERN = re.compile(r"ADR (\d{4})")
 ADR_FILE_PATTERN = re.compile(r"(\d{4})-.+\.md$")
 NUMBERED_ADR_FILE_PATTERN = re.compile(r"\d+.*\.md$")
 
@@ -40,6 +50,8 @@ class AdrRecord:
     title: str
     status: str
     summary: str
+    amends: tuple[str, ...] = ()
+    amended_by: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -48,6 +60,32 @@ class AdrMetadata:
     title: str
     status: str
     summary: str
+    amends: tuple[str, ...] = ()
+    amended_by: tuple[str, ...] = ()
+
+
+def parse_adr_references(
+    filename: str, field_name: str, match: re.Match[str] | None
+) -> tuple[str, ...]:
+    if match is None:
+        return ()
+
+    raw_value = match.group(1).strip()
+    if not raw_value:
+        raise ValueError(f"{filename} has blank fields: {field_name}")
+
+    identifiers: list[str] = []
+    for entry in (entry.strip() for entry in raw_value.split(",")):
+        reference_match = ADR_REFERENCE_PATTERN.fullmatch(entry)
+        if reference_match is None:
+            raise ValueError(
+                f"{filename} has invalid {field_name} entry {entry!r}; expected 'ADR NNNN'"
+            )
+        identifier = reference_match.group(1)
+        if identifier in identifiers:
+            raise ValueError(f"{filename} lists ADR {identifier} more than once in {field_name}")
+        identifiers.append(identifier)
+    return tuple(identifiers)
 
 
 def parse_adr_metadata(filename, content):
@@ -70,6 +108,10 @@ def parse_adr_metadata(filename, content):
         title=title_match.group(2).strip(),
         status=status_match.group(1).strip(),
         summary=summary_match.group(1).strip(),
+        amends=parse_adr_references(filename, AMENDS_FIELD, AMENDS_PATTERN.search(content)),
+        amended_by=parse_adr_references(
+            filename, AMENDED_BY_FIELD, AMENDED_BY_PATTERN.search(content)
+        ),
     )
 
 
@@ -96,6 +138,12 @@ def validate_adr_metadata(filename, metadata):
         )
     if metadata.identifier != filename_match.group(1):
         raise ValueError(f"{filename} title number does not match filename")
+    for field_name, references in (
+        (AMENDS_FIELD, metadata.amends),
+        (AMENDED_BY_FIELD, metadata.amended_by),
+    ):
+        if metadata.identifier in references:
+            raise ValueError(f"{filename} lists itself in {field_name}")
 
 
 def parse_adr(filename, content):
@@ -108,7 +156,52 @@ def parse_adr(filename, content):
         title=metadata.title,
         status=metadata.status,
         summary=metadata.summary,
+        amends=metadata.amends,
+        amended_by=metadata.amended_by,
     )
+
+
+def find_referenced_adr(
+    record: AdrRecord,
+    field_name: str,
+    identifier: str,
+    records_by_identifier: dict[str, AdrRecord],
+) -> AdrRecord:
+    referenced = records_by_identifier.get(identifier)
+    if referenced is None:
+        raise ValueError(f"{record.filename} lists unknown ADR {identifier} in {field_name}")
+    return referenced
+
+
+def validate_amendments(records: list[AdrRecord]) -> None:
+    records_by_identifier = {record.identifier: record for record in records}
+    for record in records:
+        for target in record.amends:
+            if int(target) >= int(record.identifier):
+                raise ValueError(
+                    f"{record.filename} lists ADR {target} in {AMENDS_FIELD}; "
+                    "an ADR can only amend an earlier ADR"
+                )
+            amended = find_referenced_adr(record, AMENDS_FIELD, target, records_by_identifier)
+            if record.identifier not in amended.amended_by:
+                raise ValueError(
+                    f"{record.filename} lists ADR {target} in {AMENDS_FIELD}, but "
+                    f"{amended.filename} does not list ADR {record.identifier} "
+                    f"in {AMENDED_BY_FIELD}"
+                )
+        for source in record.amended_by:
+            if int(source) <= int(record.identifier):
+                raise ValueError(
+                    f"{record.filename} lists ADR {source} in {AMENDED_BY_FIELD}; "
+                    "an ADR can only be amended by a later ADR"
+                )
+            amender = find_referenced_adr(record, AMENDED_BY_FIELD, source, records_by_identifier)
+            if record.identifier not in amender.amends:
+                raise ValueError(
+                    f"{record.filename} lists ADR {source} in {AMENDED_BY_FIELD}, but "
+                    f"{amender.filename} does not list ADR {record.identifier} "
+                    f"in {AMENDS_FIELD}"
+                )
 
 
 def load_adr_records(adr_directory):
@@ -121,6 +214,7 @@ def load_adr_records(adr_directory):
     identifiers = [record.identifier for record in records]
     if len(identifiers) != len(set(identifiers)):
         raise ValueError("ADR identifiers must be unique")
+    validate_amendments(records)
     return records
 
 
@@ -128,16 +222,34 @@ def escape_table_cell(value):
     return value.replace("\\", "\\\\").replace("|", "\\|")
 
 
+def render_amendment_links(
+    label: str, identifiers: tuple[str, ...], filenames: dict[str, str]
+) -> str:
+    links = ", ".join(f"[{identifier}]({filenames[identifier]})" for identifier in identifiers)
+    return f"{label} {links}"
+
+
+def render_amendments(record: AdrRecord, filenames: dict[str, str]) -> str:
+    parts = []
+    if record.amends:
+        parts.append(render_amendment_links(AMENDS_FIELD, record.amends, filenames))
+    if record.amended_by:
+        parts.append(render_amendment_links(AMENDED_BY_FIELD, record.amended_by, filenames))
+    return "; ".join(parts)
+
+
 def render_catalog(records):
+    filenames = {record.identifier: record.filename for record in records}
     rows = [
-        "| ID | Title | Status | Summary |",
-        "|---|---|---|---|",
+        "| ID | Title | Status | Summary | Amendments |",
+        "|---|---|---|---|---|",
     ]
     for record in records:
         rows.append(
             f"| [{record.identifier}]({record.filename}) "
             f"| {escape_table_cell(record.title)} | {record.status} "
-            f"| {escape_table_cell(record.summary)} |"
+            f"| {escape_table_cell(record.summary)} "
+            f"| {render_amendments(record, filenames)} |"
         )
     return "\n".join(rows)
 
