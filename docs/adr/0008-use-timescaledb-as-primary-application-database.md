@@ -2,6 +2,7 @@
 
 **Date:** 2026-05-24  
 **Status:** Accepted  
+**Amends:** ADR 0003, ADR 0005, ADR 0006  
 **Summary:** Adopt TimescaleDB as the primary application database for race data and corrections.
 **Deciders:** studio a priori
 
