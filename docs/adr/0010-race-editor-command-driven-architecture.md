@@ -1,6 +1,7 @@
 # ADR 0010: Use a command-driven race-editor backend with Clean Architecture
 
 - Status: Accepted
+- Amended by: ADR 0012
 - Summary: Build the race-editor backend around command-driven use cases and Clean Architecture boundaries.
 - Date: 2026-09-27
 
@@ -123,6 +124,7 @@ Rejected because it does not match the required workflow or product boundary.
 
 - ADR 0009: Keep race administration in the same repo, but separate by app and service boundary
 - ADR 0011: Define the race-editor domain model and MVP use cases
+- ADR 0012: Adopt Clean Architecture for all applications (extends this ADR's scope beyond the race-editor)
 
 ## Notes
 
