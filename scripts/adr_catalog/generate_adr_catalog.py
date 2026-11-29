@@ -21,14 +21,17 @@ STATUS_DEFINITIONS = (
 )
 VALID_STATUSES = {status for status, _ in STATUS_DEFINITIONS}
 TITLE_PATTERN = re.compile(r"^# ADR (\d{4}):[ \t]*(.*?)[ \t]*$", re.MULTILINE)
-STATUS_PATTERN = re.compile(
-    r"^(?:[-*][ \t]*)?(?:\*\*)?Status:(?:\*\*)?[ \t]*(.*?)[ \t]*$",
-    re.MULTILINE,
-)
-SUMMARY_PATTERN = re.compile(
-    r"^(?:[-*][ \t]*)?(?:\*\*)?Summary:(?:\*\*)?[ \t]*(.*?)[ \t]*$",
-    re.MULTILINE,
-)
+
+
+def metadata_field_pattern(field_name: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"^(?:[-*][ \t]*)?(?:\*\*)?{re.escape(field_name)}:(?:\*\*)?[ \t]*(.*?)[ \t]*$",
+        re.MULTILINE,
+    )
+
+
+STATUS_PATTERN = metadata_field_pattern("Status")
+SUMMARY_PATTERN = metadata_field_pattern("Summary")
 ADR_FILE_PATTERN = re.compile(r"(\d{4})-.+\.md$")
 NUMBERED_ADR_FILE_PATTERN = re.compile(r"\d+.*\.md$")
 
