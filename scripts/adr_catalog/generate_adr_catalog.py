@@ -32,6 +32,11 @@ def metadata_field_pattern(field_name: str) -> re.Pattern[str]:
 
 STATUS_PATTERN = metadata_field_pattern("Status")
 SUMMARY_PATTERN = metadata_field_pattern("Summary")
+AMENDS_FIELD = "Amends"
+AMENDED_BY_FIELD = "Amended by"
+AMENDS_PATTERN = metadata_field_pattern(AMENDS_FIELD)
+AMENDED_BY_PATTERN = metadata_field_pattern(AMENDED_BY_FIELD)
+ADR_REFERENCE_PATTERN = re.compile(r"ADR (\d{4})")
 ADR_FILE_PATTERN = re.compile(r"(\d{4})-.+\.md$")
 NUMBERED_ADR_FILE_PATTERN = re.compile(r"\d+.*\.md$")
 
@@ -43,6 +48,8 @@ class AdrRecord:
     title: str
     status: str
     summary: str
+    amends: tuple[str, ...] = ()
+    amended_by: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -51,6 +58,32 @@ class AdrMetadata:
     title: str
     status: str
     summary: str
+    amends: tuple[str, ...] = ()
+    amended_by: tuple[str, ...] = ()
+
+
+def parse_adr_references(
+    filename: str, field_name: str, match: re.Match[str] | None
+) -> tuple[str, ...]:
+    if match is None:
+        return ()
+
+    raw_value = match.group(1).strip()
+    if not raw_value:
+        raise ValueError(f"{filename} has blank fields: {field_name}")
+
+    identifiers: list[str] = []
+    for entry in (entry.strip() for entry in raw_value.split(",")):
+        reference_match = ADR_REFERENCE_PATTERN.fullmatch(entry)
+        if reference_match is None:
+            raise ValueError(
+                f"{filename} has invalid {field_name} entry {entry!r}; expected 'ADR NNNN'"
+            )
+        identifier = reference_match.group(1)
+        if identifier in identifiers:
+            raise ValueError(f"{filename} lists ADR {identifier} more than once in {field_name}")
+        identifiers.append(identifier)
+    return tuple(identifiers)
 
 
 def parse_adr_metadata(filename, content):
@@ -73,6 +106,10 @@ def parse_adr_metadata(filename, content):
         title=title_match.group(2).strip(),
         status=status_match.group(1).strip(),
         summary=summary_match.group(1).strip(),
+        amends=parse_adr_references(filename, AMENDS_FIELD, AMENDS_PATTERN.search(content)),
+        amended_by=parse_adr_references(
+            filename, AMENDED_BY_FIELD, AMENDED_BY_PATTERN.search(content)
+        ),
     )
 
 
@@ -111,6 +148,8 @@ def parse_adr(filename, content):
         title=metadata.title,
         status=metadata.status,
         summary=metadata.summary,
+        amends=metadata.amends,
+        amended_by=metadata.amended_by,
     )
 
 

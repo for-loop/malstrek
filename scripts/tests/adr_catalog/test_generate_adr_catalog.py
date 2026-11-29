@@ -115,6 +115,81 @@ def test_parse_adr_rejects_filename_title_mismatch():
     assert ADR_FILENAME in str(error.value)
 
 
+@pytest.mark.parametrize(
+    ("field", "attribute", "other_attribute"),
+    [("Amends", "amends", "amended_by"), ("Amended by", "amended_by", "amends")],
+)
+@pytest.mark.parametrize("line_template", ["**{field}:** {value}", "- {field}: {value}"])
+def test_parse_adr_extracts_adr_references(field, attribute, other_attribute, line_template):
+    line = line_template.format(field=field, value="ADR 0003, ADR 0005")
+
+    record = parse_adr(ADR_FILENAME, ADR_CONTENT + line + "\n")
+
+    assert getattr(record, attribute) == ("0003", "0005")
+    assert getattr(record, other_attribute) == ()
+
+
+def test_parse_adr_extracts_both_reference_fields():
+    content = ADR_CONTENT + "**Amends:** ADR 0003\n**Amended by:** ADR 0005\n"
+
+    record = parse_adr(ADR_FILENAME, content)
+
+    assert record.amends == ("0003",)
+    assert record.amended_by == ("0005",)
+
+
+def test_parse_adr_trims_whitespace_around_adr_references():
+    record = parse_adr(ADR_FILENAME, ADR_CONTENT + "**Amends:**  ADR 0003 ,  ADR 0005  \n")
+
+    assert record.amends == ("0003", "0005")
+
+
+def test_parse_adr_defaults_missing_reference_fields_to_empty():
+    record = parse_adr(ADR_FILENAME, ADR_CONTENT)
+
+    assert record.amends == ()
+    assert record.amended_by == ()
+
+
+@pytest.mark.parametrize("field", ["Amends", "Amended by"])
+@pytest.mark.parametrize("value", ["", "   "])
+def test_parse_adr_rejects_blank_reference_field(field, value):
+    content = ADR_CONTENT + f"**{field}:**{value}\n"
+
+    with pytest.raises(ValueError) as error:
+        parse_adr(ADR_FILENAME, content)
+
+    assert ADR_FILENAME in str(error.value)
+    assert field in str(error.value)
+
+
+@pytest.mark.parametrize("field", ["Amends", "Amended by"])
+@pytest.mark.parametrize(
+    "value",
+    ["0003", "adr 0003", "ADR 3", "ADR 00003", "ADR 0003,", "ADR 0003 ADR 0005"],
+)
+def test_parse_adr_rejects_malformed_reference_entry(field, value):
+    content = ADR_CONTENT + f"**{field}:** {value}\n"
+
+    with pytest.raises(ValueError) as error:
+        parse_adr(ADR_FILENAME, content)
+
+    assert ADR_FILENAME in str(error.value)
+    assert field in str(error.value)
+
+
+@pytest.mark.parametrize("field", ["Amends", "Amended by"])
+def test_parse_adr_rejects_duplicate_reference_entry(field):
+    content = ADR_CONTENT + f"**{field}:** ADR 0003, ADR 0003\n"
+
+    with pytest.raises(ValueError) as error:
+        parse_adr(ADR_FILENAME, content)
+
+    assert ADR_FILENAME in str(error.value)
+    assert "0003" in str(error.value)
+    assert "more than once" in str(error.value)
+
+
 def test_load_adr_records_sorts_records_by_filename(tmp_path):
     (tmp_path / "0002-second.md").write_text(
         ADR_CONTENT.replace("0001", "0002").replace("Example decision", "Second"),
