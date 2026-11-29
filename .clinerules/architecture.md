@@ -2,6 +2,7 @@
 
 Pipeline: Java console app → Kafka (Avro + Schema Registry) → JDBC Sink Connector → TimescaleDB → Metabase.
 ADRs in `docs/adr/` are the source of truth for architectural decisions; read the relevant ones first.
+Engineering principles (TDD, refactoring, SOLID, design patterns, commit and review rules): `engineering-principles.md`.
 
 ## Topology
 - Kafka broker, Schema Registry and Kafka Connect live in the sibling `streamer` repo (`../streamer`). Never add or change them here. All compose services join the external `streamer_default` network.
