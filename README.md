@@ -299,8 +299,7 @@ docker compose up -d    # Recreate with migrations
 streamer (infrastructure)
     ├── Kafka Broker
     ├── Schema Registry
-    ├── Kafka Connect
-    └── PostgreSQL
+    └── Kafka Connect
 
 malstrek (application)
     ├── init-kafka          (automatic setup)
