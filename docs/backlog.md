@@ -2,6 +2,22 @@
 
 Working notes for follow-up work; not decisions. Decisions live in `docs/adr/` and the rules in
 `.clinerules/`. Pick one item per session, plan it in Plan mode, then execute in Act mode.
+Update an item's status in the change set that completes it.
+
+## Order
+The race-editor is optional for the next race; the fallback is the previous release (see item 12).
+
+| Step | Item | Status |
+|---|---|---|
+| 1 | 8. Choose the race-editor runtime | Not started |
+| 2 | 1. Enforce Clean Architecture boundaries (together with the layout part of item 9) | Not started |
+| 3 | 9. Design the race-editor | Not started |
+| 4 | 10. Restructure into `apps/` and `libs/` | Not started |
+| 5 | 11. Build the race-editor MVP | Not started |
+| 6 | 4. Java tooling (JaCoCo first) | Not started |
+| 7 | 2. Migrate the console app | Not started |
+
+Items 3, 5, 6 and 7 have no fixed position; pick them up between steps.
 
 ## 1. Enforce Clean Architecture boundaries (ADR 0012)
 - ADR 0012 defers the mechanism. Options discussed: separate Gradle subprojects (compiler-enforced,
@@ -48,3 +64,34 @@ Working notes for follow-up work; not decisions. Decisions live in `docs/adr/` a
 ## 7. Re-test local file links
 - Repo-relative Markdown links are not clickable in Cline's chat panel (tested 2026-11-28).
   Re-test after Cline updates; the rule is in the global `personal.md`.
+
+## 8. Choose the race-editor runtime (ADR 0010 leaves it open)
+- The backend language decides whether the console and the editor can share
+  `libs/race-domain` (ADR 0009) or need another way to share finisher rules (ADR 0011).
+- The frontend framework is also open in ADR 0010; decide it here or in item 9.
+- Likely needs its own ADR.
+
+## 9. Design the race-editor (ADRs 0009–0011)
+- API contract and command DTOs.
+- Domain package layout and repository ports; discuss together with item 1.
+- First pass at the audit/history data model (fields listed in ADR 0011); leads to a migration.
+- Test strategy for correction commands and validation rules.
+- Still open in ADR 0010: authorization model and audit persistence format. The audit entry's
+  "who changed it" needs some user identity before authorization is decided.
+
+## 10. Restructure into `apps/` and `libs/` (ADR 0009)
+- First a pure move of `app/` to `apps/race-console` with unchanged test assertions; then
+  extract only what the editor needs into `libs/` (bib parsing, per ADR 0011).
+- Paths to update: `settings.gradle.kts`, `Dockerfile` (`COPY app/...`), `compose.yml`
+  (Avro mount), `.clinerules/architecture.md`.
+
+## 11. Build the race-editor MVP
+- New code conforms to ADR 0012 from the start.
+- Ready for the race only after an end-to-end dry run; otherwise race on the fallback.
+
+## 12. Document release pairing with streamer
+- The fallback needs both repos at matching releases: malstrek `v1.0.0` (MariaDB sink) runs
+  only with streamer `v1.0.0`, because streamer #9 removed the MariaDB JDBC driver.
+- Intent, not a rule: the same version in both repos. A patch in one repo (e.g. `v1.0.1`) may
+  still pair with `v1.0.0` in the other, so record pairs rather than require identical tags.
+- Where to record it (READMEs, release notes, a compatibility table) is undecided.
