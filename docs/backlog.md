@@ -9,7 +9,7 @@ The race-editor is optional for the next race; the fallback is the previous rele
 
 | Step | Item | Status |
 |---|---|---|
-| 1 | 8. Choose the race-editor runtime | Not started |
+| 1 | 8. Choose the race-editor runtime | Done (ADR 0013) |
 | 2 | 1. Enforce Clean Architecture boundaries (together with the layout part of item 9) | Not started |
 | 3 | 9. Design the race-editor | Not started |
 | 4 | 10. Restructure into `apps/` and `libs/` | Not started |
@@ -66,10 +66,8 @@ Items 3, 5, 6 and 7 have no fixed position; pick them up between steps.
   Re-test after Cline updates; the rule is in the global `personal.md`.
 
 ## 8. Choose the race-editor runtime (ADR 0010 leaves it open)
-- The backend language decides whether the console and the editor can share
-  `libs/race-domain` (ADR 0009) or need another way to share finisher rules (ADR 0011).
-- The frontend framework is also open in ADR 0010; decide it here or in item 9.
-- Likely needs its own ADR.
+- Done: decided in ADR 0013 (Java with Javalin; React and TypeScript single-page app served by
+  the API process).
 
 ## 9. Design the race-editor (ADRs 0009–0011)
 - API contract and command DTOs.
@@ -78,6 +76,10 @@ Items 3, 5, 6 and 7 have no fixed position; pick them up between steps.
 - Test strategy for correction commands and validation rules.
 - Still open in ADR 0010: authorization model and audit persistence format. The audit entry's
   "who changed it" needs some user identity before authorization is decided.
+- More than one editor at the same time may come later; consider conflict detection for
+  concurrent edits of one row.
+- Check for lock contention between editor updates and the sink's inserts on `finishers`
+  (editor failures must not affect race-event capture, ADR 0013).
 
 ## 10. Restructure into `apps/` and `libs/` (ADR 0009)
 - First a pure move of `app/` to `apps/race-console` with unchanged test assertions; then
@@ -88,6 +90,13 @@ Items 3, 5, 6 and 7 have no fixed position; pick them up between steps.
 ## 11. Build the race-editor MVP
 - New code conforms to ADR 0012 from the start.
 - Ready for the race only after an end-to-end dry run; otherwise race on the fallback.
+- Frontend toolchain, each needing approval when the UI is scaffolded: Node LTS line, test
+  runner, lint and formatting, package manager. Use current stable versions at that time;
+  versions live in the build files, not in ADRs.
+- Check that Javalin's JSON mapper works with the project's Jackson; choose between
+  `javalin-testtools` and `java.net.http` for HTTP tests.
+- Add a TypeScript section to `.clinerules/architecture.md`, CI jobs for the UI, and an
+  editor compose service that `malstrek-app` does not depend on.
 
 ## 12. Document release pairing with streamer
 - The fallback needs both repos at matching releases: malstrek `v1.0.0` (MariaDB sink) runs
