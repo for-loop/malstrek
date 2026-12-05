@@ -26,6 +26,7 @@ change an allowed status, update `STATUS_DEFINITIONS` in
 | [0010](0010-race-editor-command-driven-architecture.md) | Use a command-driven race-editor backend with Clean Architecture | Accepted | Build the race-editor backend around command-driven use cases and Clean Architecture boundaries. | Amended by [0012](0012-adopt-clean-architecture-for-all-applications.md) |
 | [0011](0011-race-editor-domain-model-and-mvp-use-cases.md) | Define the race-editor domain model and MVP use cases | Accepted | Model finisher corrections as explicit domain operations with nullable bibs, soft deletion, and audit entries. |  |
 | [0012](0012-adopt-clean-architecture-for-all-applications.md) | Adopt Clean Architecture for all applications | Accepted | Apply Clean Architecture dependency rules to all application code and migrate existing code incrementally. | Amends [0010](0010-race-editor-command-driven-architecture.md) |
+| [0013](0013-use-java-with-javalin-and-a-react-single-page-app-for-the-race-editor.md) | Use Java with Javalin and a React single-page app for the race-editor | Accepted | Build the race-editor API in Java with Javalin and its UI as a React and TypeScript single-page app served by the API process. |  |
 <!-- ADR-CATALOG:END -->
 
 ## Decision Status
@@ -45,3 +46,14 @@ and concise summary near the beginning of the document.
 To record that an ADR changes an earlier, still-accepted ADR, add `Amends: ADR NNNN` to the
 new ADR and `Amended by: ADR NNNN` to each amended ADR, next to their Status fields. Separate
 several ADRs with commas. The catalog tool rejects one-sided or mismatched entries.
+
+An ADR records a decision and its reasons, not its implementation. Leave out details that
+live in the artifacts implementing the decision and change more often than it does, such as
+version numbers (build files, `pyproject.toml`, `package.json`), schema design
+(`migrations/`) and configuration. Name the chosen technology and the constraints that drove
+the choice; a dated fact (e.g. "as of 2026-12, X requires Java 17+") is fine when it explains
+the decision. This applies from ADR 0013 onward; earlier ADRs may contain implementation
+details and are not rewritten.
+
+Accepted ADRs are not rewritten. Only their status and amendment references change; record a
+changed decision in a new ADR that amends or supersedes the earlier one.
