@@ -229,13 +229,13 @@ docker exec -it broker kafka-topics --create --topic finish-line --bootstrap-ser
 ```bash
 curl -X POST -H "Content-Type: application/vnd.schemaregistry.v1+json" \
      --data "{\"schema\": $(jq -Rs . ./app/src/main/avro/start-line.avsc)}" \
-     http://localhost:8081/subjects/start-line-value/versions
+     http://localhost:8081/subjects/start-line/versions
 ```
 
 ```bash
 curl -X POST -H "Content-Type: application/vnd.schemaregistry.v1+json" \
      --data "{\"schema\": $(jq -Rs . ./app/src/main/avro/finish-line.avsc)}" \
-     http://localhost:8081/subjects/finish-line-value/versions
+     http://localhost:8081/subjects/finish-line/versions
 ```
 
 ## Kafka Connect Config
