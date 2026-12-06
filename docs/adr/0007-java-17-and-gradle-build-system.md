@@ -130,7 +130,7 @@ This ensures:
 - **Project Loom (Virtual Threads)**: Java 21+ enables millions of concurrent threads; evaluate for high-concurrency scenarios
 - **GraalVM Native Image**: Compile to native binary for faster startup (potential future optimization)
 - **Project Panama (FFI)**: Call native libraries without JNI wrapper code
-- **Java 21+ LTS**: Plan migration when released (September 2023); current LTS cycle ends September 2026
+- **Java 21+ LTS**: Plan migration when released (September 2023)
 
 ## Related Decisions
 
