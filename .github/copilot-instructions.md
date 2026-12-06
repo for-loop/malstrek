@@ -117,7 +117,7 @@ When a change can't be test-driven, name how it will be verified and show the re
 - Docker and compose: build the affected service (`docker compose build <service>`) and run it where feasible; if Docker is unavailable, say so and report it as unverified
 
 ## Commits, reviews and pull requests
-- Never commit, push, or open pull requests without the user's approval
+- Never commit, push, or open pull requests
 - Keep each change set to one behavior, one refactoring, or one docs change that fits one commit message
 - Before handing work back: run the checks for the touched areas and the full test suite for each language touched; report any file changed outside the request (lockfiles, caches, generated files) instead of committing or deleting it; state whether the change is ready to commit; suggest a one-line, imperative commit message; and say whether the branch is ready for a pull request; keep pull requests as small as possible
 - Regenerate generated files (e.g. the ADR catalog) in the same change set as their source
